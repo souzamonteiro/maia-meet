@@ -1,3 +1,4 @@
+import { setIcon } from './icons.js';
 import { setText, setAttribute, errorMessage } from './i18n.js';
 
 export const UI = {
@@ -33,6 +34,7 @@ export const UI = {
             const play = document.createElement('button');
             play.className = 'media-play';
             setText(play, 'Play audio and video');
+            setIcon(play, 'play');
             play.hidden = true;
             const startPlayback = () => video.play().catch(() => { play.hidden = false; });
             video.addEventListener('loadedmetadata', startPlayback);
@@ -103,6 +105,7 @@ export const UI = {
         setText(button, label);
         setAttribute(button, 'aria-label', label);
         button.setAttribute('aria-pressed', String(sharing));
+        setIcon(button, sharing ? 'stop' : 'screen');
     },
 
     setMuted(muted) {
@@ -110,6 +113,8 @@ export const UI = {
         const previewBtn = document.getElementById('btn-toggle-preview-mic');
         btn.setAttribute('aria-pressed', String(muted));
         previewBtn.setAttribute('aria-pressed', String(muted));
+        setIcon(btn, 'mic', muted);
+        setIcon(previewBtn, 'mic', muted);
         setAttribute(btn, 'aria-label', muted ? 'Unmute microphone' : 'Mute microphone');
         if (muted) {
             btn.classList.add('muted');
@@ -129,6 +134,8 @@ export const UI = {
         const previewBtn = document.getElementById('btn-toggle-preview-cam');
         btn.setAttribute('aria-pressed', String(!enabled));
         previewBtn.setAttribute('aria-pressed', String(!enabled));
+        setIcon(btn, 'camera', !enabled);
+        setIcon(previewBtn, 'camera', !enabled);
         setAttribute(btn, 'aria-label', enabled ? 'Turn camera off' : 'Turn camera on');
         if (!enabled) {
             btn.classList.add('muted');
@@ -143,16 +150,20 @@ export const UI = {
         }
     },
 
-    setRecording(recording) {
+    setRecording(state = 'idle') {
         const btn = document.getElementById('btn-toggle-record');
-        setText(btn, recording ? 'Stop recording' : 'Record locally');
-        setAttribute(btn, 'aria-label', recording ? 'Stop recording' : 'Record locally');
-        btn.setAttribute('aria-pressed', String(recording));
-        if (recording) {
-            btn.classList.add('recording');
-        } else {
-            btn.classList.remove('recording');
-        }
+        const source = document.getElementById('recording-source');
+        const active = state !== 'idle';
+        btn.dataset.recordingState = state;
+        const label = state === 'starting' ? 'Cancel recording request' : state === 'stopping' ? 'Saving recording…' : state === 'recording' ? 'Stop recording' : source.value === 'screen' ? 'Record screen' : 'Record camera';
+        setText(btn, label);
+        setAttribute(btn, 'aria-label', label);
+        btn.setAttribute('aria-pressed', String(active));
+        btn.disabled = state === 'stopping';
+        btn.classList.toggle('recording', active);
+        source.disabled = active;
+        document.getElementById('recording-display-audio').disabled = active || source.value !== 'screen';
+        setIcon(btn, active ? 'stop' : source.value === 'screen' ? 'screen' : 'record');
     },
 
     populateDeviceSelectors(cameras, microphones) {

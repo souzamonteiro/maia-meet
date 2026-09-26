@@ -71,3 +71,32 @@ visually reviewed in `/tmp/maia-meet-{lobby,mobile,room}-pt.png`.
 
 Firefox/Safari language-layout verification was not performed. No production
 publication was performed; these changes are local client files and tests.
+
+## Camera/screen recording, noise suppression and icons — 2026-09-26
+
+`npm --prefix signaling test` passed all eight tests. JavaScript syntax checks,
+`git diff --check` and `cmake --build build/sfu --parallel 2` passed.
+The Chrome browser suite passed with `CHROME_PATH=/usr/bin/google-chrome` and
+`PLAYWRIGHT_MODULE=/home/roberto/projects/maia-reel/node_modules/@playwright/test/index.mjs`.
+
+Additional browser checks in `signaling/test/recording-checks.mjs` cover:
+
+- Actual screen recording download and independent decode: 320×180 blue source,
+  center RGB `[34,68,237]`, and a detectable 660 Hz captured-audio tone.
+- Recording while sharing a different screen preserves original call senders and
+  the live shared-screen track. Stopping releases recording capture tracks.
+- Browser capture ending finalizes a download; missing display audio is nonfatal.
+- Permission denial and cancellation while capture selection is pending recover
+  the UI and release any late-returned stream.
+- A receive-only viewer with no camera/microphone records a screen; leaving the
+  meeting finalizes the file and stops the capture.
+- Noise suppression controls agree with reported microphone settings. Chrome can
+  refuse a live change, so the control restores the reported state and explains
+  the limitation rather than claiming the requested effect was applied.
+- Recording controls fit at 390×844. Existing EN/PT/ES, live recording, screen
+  sharing, three-peer audio/video, chat, permissions and invitation journeys pass.
+
+Visually reviewed `/tmp/maia-meet-recording-options.png`. Synthetic screen capture
+replaces the OS picker in automation; real picker and tab/system-audio availability
+still depend on the browser/OS. No acoustic noise-removal benchmark was performed.
+Changes are local; production installation was not executed.

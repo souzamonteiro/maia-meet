@@ -26,7 +26,7 @@ export function getLanguage() { return language; }
 function render(element, binding) {
     for (const [attribute, { source, params }] of Object.entries(binding)) {
         const text = translate(source, language, typeof params === 'function' ? params(language) : params);
-        if (attribute === 'text') element.textContent = text;
+        if (attribute === 'text') (element.querySelector(':scope > .button-label') || element).textContent = text;
         else element.setAttribute(attribute, text);
     }
 }

@@ -32,8 +32,9 @@ dev` in `signaling/` read this file; existing environment variables take precede
 Open `http://localhost:3081/` (replace the port/path with your choices). Use two
 browser windows, enter a display name and create/join the same room. After joining,
 the address bar contains the invitation URL. Camera/microphone require HTTPS for
-remote hosts; `localhost` works for development. Recording captures only the local
-camera/microphone, not a composite meeting.
+remote hosts; `localhost` works for development. Recording offers camera or screen/window/tab capture with the current local
+microphone. Screen audio depends on the browser and the selected surface.
+It does not automatically record a composite meeting or mix remote participants.
 
 ## Configuration
 

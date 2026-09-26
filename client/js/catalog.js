@@ -464,5 +464,100 @@ export const catalog = [
         "Operation failed: {message}",
         "A operação falhou: {message}",
         "La operación falló: {message}"
+    ],
+    [
+        "Record camera",
+        "Gravar câmera",
+        "Grabar cámara"
+    ],
+    [
+        "Record screen",
+        "Gravar tela",
+        "Grabar pantalla"
+    ],
+    [
+        "Record from",
+        "Gravar de",
+        "Grabar desde"
+    ],
+    [
+        "Screen / window / tab",
+        "Tela / janela / aba",
+        "Pantalla / ventana / pestaña"
+    ],
+    [
+        "Recording and audio",
+        "Gravação e áudio",
+        "Grabación y audio"
+    ],
+    [
+        "Include screen audio when available",
+        "Incluir áudio da tela quando disponível",
+        "Incluir audio de la pantalla cuando esté disponible"
+    ],
+    [
+        "Browser noise reduction",
+        "Redução de ruído do navegador",
+        "Reducción de ruido del navegador"
+    ],
+    [
+        "Applies to your microphone in the call and recording, when supported.",
+        "Aplica-se ao seu microfone na chamada e na gravação, quando compatível.",
+        "Se aplica a tu micrófono en la llamada y la grabación, cuando sea compatible."
+    ],
+    [
+        "Noise reduction is not supported by this browser.",
+        "Este navegador não oferece redução de ruído.",
+        "Este navegador no admite reducción de ruido."
+    ],
+    [
+        "Records the selected source and your current microphone; mute is respected. Other participants are heard only if included in the captured tab/system audio.",
+        "Grava a fonte selecionada e seu microfone atual, respeitando o silenciamento. Outros participantes só são ouvidos se estiverem no áudio capturado da aba/sistema.",
+        "Graba la fuente seleccionada y tu micrófono actual, respetando el silencio. Los demás participantes solo se oyen si están en el audio capturado de la pestaña/sistema."
+    ],
+    [
+        "Cancel recording request",
+        "Cancelar solicitação de gravação",
+        "Cancelar solicitud de grabación"
+    ],
+    [
+        "Saving recording…",
+        "Salvando gravação…",
+        "Guardando grabación…"
+    ],
+    [
+        "Screen audio was not provided. Only your available microphone will be recorded.",
+        "A captura não forneceu áudio da tela. Apenas seu microfone disponível será gravado.",
+        "La captura no proporcionó audio de la pantalla. Solo se grabará tu micrófono disponible."
+    ],
+    [
+        "Recording is not supported by this browser.",
+        "Este navegador não oferece gravação.",
+        "Este navegador no admite grabación."
+    ],
+    [
+        "Screen recording is not supported by this browser.",
+        "Este navegador não oferece gravação de tela.",
+        "Este navegador no admite grabación de pantalla."
+    ],
+    [
+        "Enable your camera before recording it.",
+        "Ative sua câmera antes de gravá-la.",
+        "Activa tu cámara antes de grabarla."
+    ],
+    [
+        "The recording source is no longer available.",
+        "A fonte da gravação não está mais disponível.",
+        "La fuente de grabación ya no está disponible."
+    ],
+    [
+        "Recording failed.",
+        "Falha na gravação.",
+        "Error de grabación."
+    ],
+    [
+        "The browser could not change noise reduction for this microphone.",
+        "O navegador não conseguiu alterar a redução de ruído deste microfone.",
+        "El navegador no pudo cambiar la reducción de ruido de este micrófono."
     ]
 ];

@@ -1,3 +1,5 @@
+import { LocalRecording } from './recording.js';
+import { initializeIcons } from './icons.js';
 import { initializeLanguage, setText } from './i18n.js';
 import { signalingUrl } from './config.js';
 import { SignalingClient } from './signaling.js';
@@ -17,14 +19,32 @@ let currentDisplayName = '';
 let currentRoomId = '';
 let isMuted = false;
 let isVideoEnabled = true;
-let isRecording = false;
+const recording = new LocalRecording();
 
 // Initialize app
 async function init() {
     initializeLanguage(document.getElementById('app'));
+    initializeIcons();
+    recording.onState = state => UI.setRecording(state);
+    recording.onError = error => UI.showError(error);
+    UI.setRecording();
     devices = new DeviceManager();
     room = new RoomState();
     chat = new ChatManager();
+    const noiseControls = [...document.querySelectorAll('.noise-suppression')];
+    const supported = !!navigator.mediaDevices?.getSupportedConstraints().noiseSuppression;
+    for (const input of noiseControls) {
+        input.disabled = !supported;
+        input.checked = supported;
+        input.onchange = async () => {
+            noiseControls.forEach(control => { control.disabled = true; });
+            try { await devices.setNoiseSuppression(input.checked); }
+            catch (error) { UI.showError(error); }
+            finally { noiseControls.forEach(control => { control.checked = devices.noiseSuppression; control.disabled = !supported; }); }
+        };
+    }
+    if (!supported) document.querySelectorAll('.noise-hint').forEach(el => setText(el, 'Noise reduction is not supported by this browser.'));
+    document.getElementById('recording-source').onchange = () => UI.setRecording();
 
     const invitedRoom = new URL(location.href).searchParams.get('room') || '';
     document.getElementById('room-id').value = invitedRoom;
@@ -283,19 +303,17 @@ async function toggleScreenShare() {
     } catch (error) { UI.showError(error); }
 }
 
-function toggleRecording() {
-    if (isRecording) {
-        devices.stopRecording();
-        isRecording = false;
-        UI.setRecording(false);
-    } else {
-        if (!devices.localStream.getTracks().length) { UI.showNotification('No local media to record. Enable a camera or microphone first.'); return; }
-        // Just record local stream for this demo, or we could record a composite canvas
-        devices.startRecording(devices.localStream);
-        isRecording = true;
-        UI.setRecording(true);
-        UI.showNotification('Recording started', 'info');
-    }
+async function toggleRecording() {
+    if (recording.session) { recording.stop(); return; }
+    try {
+        const source = document.getElementById('recording-source').value;
+        const result = await recording.start(source, devices.localStream, document.getElementById('recording-display-audio').checked);
+        if (result) {
+            UI.showNotification('Recording started', 'info');
+            if (source === 'screen' && document.getElementById('recording-display-audio').checked && !result.hasDisplayAudio)
+                UI.showNotification('Screen audio was not provided. Only your available microphone will be recorded.');
+        }
+    } catch (error) { UI.showError(error); }
 }
 
 function sendChat() {
@@ -312,9 +330,9 @@ function leaveRoom() {
     if (webrtc) webrtc.close();
     webrtc = null;
     if (signaling) signaling.disconnect();
+    recording.stop();
     devices.stopLocalPreview();
     devices.stopScreenShare();
-    devices.stopRecording();
 
     room.clear();
     UI.updateParticipantsList([]);
@@ -326,10 +344,9 @@ function leaveRoom() {
     // reset state
     isMuted = false;
     isVideoEnabled = true;
-    isRecording = false;
     UI.setMuted(false);
     UI.setCameraEnabled(true);
-    UI.setRecording(false);
+    UI.setRecording(recording.session ? 'stopping' : 'idle');
     UI.setScreenSharing(false);
 }
 

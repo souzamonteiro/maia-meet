@@ -72,6 +72,8 @@
                         <select id="mic-select"></select>
                     </div>
                 </div>
+                <label class="viewer-option"><input type="checkbox" class="noise-suppression" checked> Browser noise reduction</label>
+                <p class="description noise-hint">Applies to your microphone in the call and recording, when supported.</p>
                 <div class="preview-actions">
                     <button id="btn-toggle-preview-mic" class="btn-icon">Mute microphone</button>
                     <button id="btn-toggle-preview-cam" class="btn-icon">Turn camera off</button>
@@ -97,11 +99,21 @@
                         <!-- Video tiles go here -->
                     </div>
 
+                    <details class="recording-options">
+                        <summary>Recording and audio</summary>
+                        <div class="recording-settings">
+                            <label for="recording-source">Record from <select id="recording-source"><option value="camera">Camera</option><option value="screen">Screen / window / tab</option></select></label>
+                            <label class="viewer-option"><input id="recording-display-audio" type="checkbox" checked> Include screen audio when available</label>
+                            <label class="viewer-option"><input type="checkbox" class="noise-suppression" checked> Browser noise reduction</label>
+                            <p class="noise-hint">Applies to your microphone in the call and recording, when supported.</p>
+                            <p>Records the selected source and your current microphone; mute is respected. Other participants are heard only if included in the captured tab/system audio.</p>
+                        </div>
+                    </details>
                     <div class="toolbar" role="group" aria-label="Meeting controls">
                         <button id="btn-toggle-mic" class="btn-toolbar" aria-label="Microphone">Microphone</button>
                         <button id="btn-toggle-cam" class="btn-toolbar" aria-label="Camera">Camera</button>
                         <button id="btn-toggle-screen" class="btn-toolbar" aria-label="Share screen">Share screen</button>
-                        <button id="btn-toggle-record" class="btn-toolbar" aria-label="Record locally">Record locally</button>
+                        <button id="btn-toggle-record" class="btn-toolbar" aria-label="Record camera">Record camera</button>
                         <button id="btn-toggle-participants" class="btn-toolbar" aria-label="Participants">Participants</button>
                         <button id="btn-toggle-chat" class="btn-toolbar" aria-label="Chat">Chat</button>
                         <button id="btn-leave" class="btn-toolbar btn-danger">Leave</button>

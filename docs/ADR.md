@@ -42,3 +42,9 @@ Use this file as the initial ADR index. Split decisions into `docs/adr/NNNN-titl
 See [the decision](adr/0011-client-localization.md): local English/Portuguese/Spanish
 catalog, persistent language selector, state-preserving live updates and a Maia
 Platform footer in its own layout row.
+
+## ADR-0012 — Camera/screen recording and native microphone processing
+
+See [the decision and reference audit](adr/0012-local-recording-and-audio.md):
+independent display capture, owned-resource cleanup, optional screen/microphone
+mixing, native noise suppression with verification, and local button icons.

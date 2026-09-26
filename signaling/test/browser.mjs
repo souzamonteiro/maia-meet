@@ -1,3 +1,4 @@
+import { checkRecording, checkViewerRecording } from './recording-checks.mjs';
 // npm install --no-save playwright && npx playwright install chromium
 // npm run test:browser (optional CHROME_PATH and PLAYWRIGHT_MODULE overrides)
 import assert from 'node:assert/strict';
@@ -179,6 +180,7 @@ http {
     const a = await join('Alice');
     const b = await join('Bob');
     await media(1);
+    await checkRecording(a);
     // Changing language must preserve live peer connections, media elements and drafts.
     await a.click('#btn-toggle-chat');
     await a.fill('#chat-input', 'Camera <b>não traduzir</b> $&');
@@ -261,6 +263,8 @@ http {
         }
         return true;
     });
+    await checkViewerRecording(guest);
+    await a.waitForFunction(() => document.querySelectorAll('#participants-list li').length === 4);
     assert.equal(await a.locator('#participants-list li').count(), 4);
     const pending = await join('Pending permissions', 'pending');
     await pending.waitForFunction(() => document.querySelectorAll('#participants-list li').length === 5);

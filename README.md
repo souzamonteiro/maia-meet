@@ -147,3 +147,32 @@ The footer links to [Maia Platform](https://www.maiaplatform.org/) from every
 view. It occupies its own layout row so it does not cover meeting controls.
 Translations live in `client/js/catalog.js`; see [the localization decision](docs/adr/0011-client-localization.md)
 and [verification instructions](docs/TESTING.md#client-localization-and-footer).
+
+## Camera and screen recording
+
+In a meeting, expand **Recording and audio** and choose **Camera** or
+**Screen / window / tab**. The toolbar action changes to **Record camera** or
+**Record screen**; **Stop recording** downloads the file locally. For screen
+recording, the browser asks you to select a surface each time. This capture is
+independent of screen sharing in the call. Viewers without a camera or microphone
+can also record a screen. Ending browser capture or leaving the meeting finalizes
+the recording and releases recording-owned resources.
+
+The recording includes the microphone track available when it starts and respects
+its mute state. Screen recording can also include the audio supplied by the
+browser when **Include screen audio when available** is enabled. Select the
+browser's audio-sharing option when offered. Other participants are audible only
+if their sound is part of the captured tab/system audio; remote call streams are
+not mixed automatically. A microphone enabled for the first time after recording
+starts requires restarting the recording to include it. Camera-off during camera
+recording produces the browser's disabled-track output.
+
+**Browser noise reduction** requests native microphone noise suppression, also
+used for the call and local recording. Echo cancellation is requested separately.
+Unsupported browsers disable the option; if a live microphone cannot apply a
+change, Meet reports it and restores the control to the reported setting. This is
+not a claim of measured noise-removal quality. RNNoise is not bundled; see
+[the recording/audio decision](docs/adr/0012-local-recording-and-audio.md).
+
+Controls have local SVG icons alongside translated text; no icon CDN or font
+package is required. Existing installation commands publish these client files.

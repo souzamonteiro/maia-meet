@@ -6,9 +6,30 @@ export class DeviceManager {
         this.audioContext = null;
         this.analyser = null;
         this.microphoneSource = null;
-        this.mediaRecorder = null;
-        this.recordedChunks = [];
+        this.noiseSuppression = true;
         this.animationFrameId = null;
+    }
+
+    audioConstraints() {
+        const supported = navigator.mediaDevices.getSupportedConstraints();
+        return {
+            ...(supported.echoCancellation ? { echoCancellation: true } : {}),
+            ...(supported.noiseSuppression ? { noiseSuppression: this.noiseSuppression } : {})
+        };
+    }
+
+    async setNoiseSuppression(enabled) {
+        const previous = this.noiseSuppression;
+        this.noiseSuppression = enabled;
+        try {
+            for (const track of this.localStream.getAudioTracks())
+                await track.applyConstraints({ ...track.getConstraints(), ...this.audioConstraints(), noiseSuppression: { exact: enabled } });
+            if (this.localStream.getAudioTracks().some(track => track.getSettings().noiseSuppression !== enabled))
+                throw new Error('The browser could not change noise reduction for this microphone.');
+        } catch (error) {
+            this.noiseSuppression = this.localStream.getAudioTracks()[0]?.getSettings().noiseSuppression ?? previous;
+            throw new Error('The browser could not change noise reduction for this microphone.', { cause: error });
+        }
     }
 
     async enumerateDevices() {
@@ -27,7 +48,7 @@ export class DeviceManager {
     async getLocalStream() {
         const version = ++this.captureVersion;
         const results = await Promise.allSettled(['audio', 'video'].map(kind =>
-            navigator.mediaDevices.getUserMedia({ [kind]: true })));
+            navigator.mediaDevices.getUserMedia({ [kind]: kind === 'audio' ? this.audioConstraints() : true })));
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
             for (const track of result.value.getTracks()) {
@@ -42,7 +63,7 @@ export class DeviceManager {
 
     async acquireTrack(kind) {
         const version = this.captureVersion;
-        const stream = await navigator.mediaDevices.getUserMedia({ [kind]: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ [kind]: kind === 'audio' ? this.audioConstraints() : true });
         if (version !== this.captureVersion) {
             stream.getTracks().forEach(track => track.stop());
             throw new Error('Device request cancelled');
@@ -71,7 +92,7 @@ export class DeviceManager {
     async setMicrophone(deviceId) {
         if (!this.localStream) return null;
         
-        const constraints = { audio: { deviceId: { exact: deviceId } } };
+        const constraints = { audio: { ...this.audioConstraints(), deviceId: { exact: deviceId } } };
         const newStream = await navigator.mediaDevices.getUserMedia(constraints);
         const newAudioTrack = newStream.getAudioTracks()[0];
         
@@ -171,43 +192,4 @@ export class DeviceManager {
         }
     }
 
-    startRecording(stream) {
-        if (!stream) return;
-        
-        this.recordedChunks = [];
-        const options = { mimeType: 'video/webm; codecs=vp9' };
-        
-        try {
-            this.mediaRecorder = new MediaRecorder(stream, options);
-        } catch (e) {
-            console.warn('VP9 not supported, trying default webm');
-            this.mediaRecorder = new MediaRecorder(stream);
-        }
-
-        this.mediaRecorder.ondataavailable = (event) => {
-            if (event.data.size > 0) {
-                this.recordedChunks.push(event.data);
-            }
-        };
-
-        this.mediaRecorder.onstop = () => {
-            const blob = new Blob(this.recordedChunks, { type: 'video/webm' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            document.body.appendChild(a);
-            a.style = 'display: none';
-            a.href = url;
-            a.download = `recording-${new Date().getTime()}.webm`;
-            a.click();
-            window.URL.revokeObjectURL(url);
-        };
-
-        this.mediaRecorder.start();
-    }
-
-    stopRecording() {
-        if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
-            this.mediaRecorder.stop();
-        }
-    }
 }
