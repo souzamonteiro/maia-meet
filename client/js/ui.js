@@ -1,3 +1,5 @@
+import { setText, setAttribute, errorMessage } from './i18n.js';
+
 export const UI = {
     showView(viewId) {
         document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -22,13 +24,15 @@ export const UI = {
 
         const nameLabel = document.createElement('div');
         nameLabel.className = 'participant-name';
-        nameLabel.textContent = displayName || participantId;
+        if (isLocal) setText(nameLabel, '{name} (You)', { name: displayName || participantId });
+        else if (displayName) nameLabel.textContent = displayName;
+        else setText(nameLabel, 'Participant');
 
         tile.appendChild(video);
         if (!isLocal) {
             const play = document.createElement('button');
             play.className = 'media-play';
-            play.textContent = 'Play audio and video';
+            setText(play, 'Play audio and video');
             play.hidden = true;
             const startPlayback = () => video.play().catch(() => { play.hidden = false; });
             video.addEventListener('loadedmetadata', startPlayback);
@@ -69,11 +73,11 @@ export const UI = {
         }
     },
 
-    showNotification(text, type = 'info') {
+    showNotification(text, type = 'info', params = {}) {
         const container = document.getElementById('notifications');
         const toast = document.createElement('div');
         toast.className = 'toast';
-        toast.textContent = text;
+        setText(toast, text, params);
         if (type === 'error') {
             toast.style.borderColor = 'var(--danger)';
             toast.style.color = 'var(--danger)';
@@ -88,22 +92,35 @@ export const UI = {
         }, 3000);
     },
 
+    showError(error) {
+        const { source, params } = errorMessage(error);
+        this.showNotification(source, 'error', params);
+    },
+
+    setScreenSharing(sharing) {
+        const button = document.getElementById('btn-toggle-screen');
+        const label = sharing ? 'Stop sharing' : 'Share screen';
+        setText(button, label);
+        setAttribute(button, 'aria-label', label);
+        button.setAttribute('aria-pressed', String(sharing));
+    },
+
     setMuted(muted) {
         const btn = document.getElementById('btn-toggle-mic');
         const previewBtn = document.getElementById('btn-toggle-preview-mic');
         btn.setAttribute('aria-pressed', String(muted));
         previewBtn.setAttribute('aria-pressed', String(muted));
-        btn.setAttribute('aria-label', muted ? 'Unmute microphone' : 'Mute microphone');
+        setAttribute(btn, 'aria-label', muted ? 'Unmute microphone' : 'Mute microphone');
         if (muted) {
             btn.classList.add('muted');
-            btn.textContent = 'Unmute';
+            setText(btn, 'Unmute');
             previewBtn.classList.add('muted');
-            previewBtn.textContent = 'Unmute microphone';
+            setText(previewBtn, 'Unmute microphone');
         } else {
             btn.classList.remove('muted');
-            btn.textContent = 'Microphone';
+            setText(btn, 'Microphone');
             previewBtn.classList.remove('muted');
-            previewBtn.textContent = 'Mute microphone';
+            setText(previewBtn, 'Mute microphone');
         }
     },
 
@@ -112,24 +129,24 @@ export const UI = {
         const previewBtn = document.getElementById('btn-toggle-preview-cam');
         btn.setAttribute('aria-pressed', String(!enabled));
         previewBtn.setAttribute('aria-pressed', String(!enabled));
-        btn.setAttribute('aria-label', enabled ? 'Turn camera off' : 'Turn camera on');
+        setAttribute(btn, 'aria-label', enabled ? 'Turn camera off' : 'Turn camera on');
         if (!enabled) {
             btn.classList.add('muted');
-            btn.textContent = 'Camera off';
+            setText(btn, 'Camera off');
             previewBtn.classList.add('muted');
-            previewBtn.textContent = 'Turn camera on';
+            setText(previewBtn, 'Turn camera on');
         } else {
             btn.classList.remove('muted');
-            btn.textContent = 'Camera';
+            setText(btn, 'Camera');
             previewBtn.classList.remove('muted');
-            previewBtn.textContent = 'Turn camera off';
+            setText(previewBtn, 'Turn camera off');
         }
     },
 
     setRecording(recording) {
         const btn = document.getElementById('btn-toggle-record');
-        btn.textContent = recording ? 'Stop recording' : 'Record locally';
-        btn.setAttribute('aria-label', btn.textContent);
+        setText(btn, recording ? 'Stop recording' : 'Record locally');
+        setAttribute(btn, 'aria-label', recording ? 'Stop recording' : 'Record locally');
         btn.setAttribute('aria-pressed', String(recording));
         if (recording) {
             btn.classList.add('recording');
@@ -146,7 +163,8 @@ export const UI = {
         cameras.forEach(cam => {
             const opt = document.createElement('option');
             opt.value = cam.deviceId;
-            opt.textContent = cam.label || `Camera ${camSelect.length + 1}`;
+            if (cam.label) opt.textContent = cam.label;
+            else setText(opt, 'Camera {number}', { number: camSelect.length + 1 });
             camSelect.appendChild(opt);
         });
 
@@ -154,7 +172,8 @@ export const UI = {
         microphones.forEach(mic => {
             const opt = document.createElement('option');
             opt.value = mic.deviceId;
-            opt.textContent = mic.label || `Microphone ${micSelect.length + 1}`;
+            if (mic.label) opt.textContent = mic.label;
+            else setText(opt, 'Microphone {number}', { number: micSelect.length + 1 });
             micSelect.appendChild(opt);
         });
     },

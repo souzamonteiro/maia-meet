@@ -36,3 +36,9 @@ Use this file as the initial ADR index. Split decisions into `docs/adr/NNNN-titl
 - signaling-to-SFU control protocol and transport.
 - RTP header-extension support set.
 - TURN deployment choice.
+
+## ADR-0011 — Client localization and footer
+
+See [the decision](adr/0011-client-localization.md): local English/Portuguese/Spanish
+catalog, persistent language selector, state-preserving live updates and a Maia
+Platform footer in its own layout row.

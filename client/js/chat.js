@@ -1,3 +1,5 @@
+import { setText } from './i18n.js';
+
 export class ChatManager {
     constructor() {
         this.container = document.getElementById('chat-messages');
@@ -10,7 +12,10 @@ export class ChatManager {
         const meta = document.createElement('div');
         meta.className = 'meta';
         const date = timestamp ? new Date(timestamp) : new Date();
-        meta.textContent = `${displayName || participantId} • ${date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+        setText(meta, '{name} • {time}', language => ({
+            name: displayName || participantId,
+            time: date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })
+        }));
         
         const content = document.createElement('div');
         content.className = 'text';

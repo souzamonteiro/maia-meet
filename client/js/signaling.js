@@ -57,7 +57,7 @@ export class SignalingClient {
             const requestId = crypto.randomUUID();
             const timeout = setTimeout(() => {
                 this.pendingRequests.delete(requestId);
-                reject(new Error(`Request ${type} timed out`));
+                reject(new Error('The server took too long to respond.'));
             }, 10000);
             this.pendingRequests.set(requestId, { resolve, reject, timeout });
             try { this.send(type, payload, requestId); }

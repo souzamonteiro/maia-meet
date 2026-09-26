@@ -128,3 +128,22 @@ media path is incomplete. Local automated browser tests exercise mesh, not the S
 Copyright 2026 Maia Platform contributors.
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+
+## Interface languages
+
+The header language selector offers English, Portuguese and Spanish. A saved
+selection takes priority over the browser's preferred languages; English is the
+fallback. The preference is stored locally as `maiaMeetLanguage`. If browser
+storage is unavailable, the selector still works for the current page.
+
+Language changes apply immediately in the lobby, device preview and meeting,
+including notifications, controls, accessibility labels and chat timestamps.
+They preserve the current call, media tracks, device selection and unfinished
+input. Participant names, room IDs, invitation links, device names and chat
+messages are never translated. Unknown browser diagnostics retain their original
+detail after a localized error prefix.
+
+The footer links to [Maia Platform](https://www.maiaplatform.org/) from every
+view. It occupies its own layout row so it does not cover meeting controls.
+Translations live in `client/js/catalog.js`; see [the localization decision](docs/adr/0011-client-localization.md)
+and [verification instructions](docs/TESTING.md#client-localization-and-footer).

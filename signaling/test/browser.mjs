@@ -82,6 +82,45 @@ http {
         args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--no-sandbox']
     });
     if (process.env.TEST_FIREFOX) firefoxBrowser = await firefox.launch({ headless: true });
+    // Locale detection, saved preference and failure-safe storage work before joining.
+    const localeContext = await browser.newContext({ locale: 'pt-BR' });
+    const lobby = await localeContext.newPage();
+    lobby.on('pageerror', error => errors.push(error.message));
+    await lobby.goto(url);
+    assert.equal(await lobby.locator('html').getAttribute('lang'), 'pt');
+    assert.equal(await lobby.locator('#btn-new-meeting').innerText(), 'Nova reunião');
+    assert.equal(await lobby.locator('#display-name').getAttribute('placeholder'), 'Digite seu nome');
+    const footer = lobby.locator('.app-footer a');
+    assert.equal(await footer.getAttribute('href'), 'https://www.maiaplatform.org/');
+    assert.equal(await footer.getAttribute('rel'), 'noopener noreferrer');
+    await lobby.click('#btn-new-meeting');
+    assert.equal(await lobby.locator('.toast').last().innerText(), 'Digite um nome de exibição');
+    await lobby.fill('#display-name', 'Camera <b>$&</b>');
+    await lobby.fill('#room-id', 'unchanged123');
+    await lobby.selectOption('#language', 'es');
+    assert.equal(await lobby.locator('.toast').last().innerText(), 'Escribe un nombre para mostrar');
+    assert.equal(await lobby.inputValue('#display-name'), 'Camera <b>$&</b>');
+    assert.equal(await lobby.inputValue('#room-id'), 'unchanged123');
+    await lobby.reload();
+    assert.equal(await lobby.locator('html').getAttribute('lang'), 'es');
+    await lobby.selectOption('#language', 'pt');
+    await lobby.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await lobby.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const footerBounds = await footer.boundingBox();
+    assert.ok(footerBounds.y >= 0 && footerBounds.y + footerBounds.height <= 844);
+    await lobby.screenshot({ path: '/tmp/maia-meet-mobile-pt.png', fullPage: true });
+    await lobby.setViewportSize({ width: 1280, height: 800 });
+    await lobby.screenshot({ path: '/tmp/maia-meet-lobby-pt.png', fullPage: true });
+    await localeContext.close();
+    const noStorage = await browser.newContext({ locale: 'es-MX' });
+    await noStorage.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Denied', 'SecurityError'); } }));
+    const withoutStorage = await noStorage.newPage();
+    withoutStorage.on('pageerror', error => errors.push(error.message));
+    await withoutStorage.goto(url);
+    assert.equal(await withoutStorage.locator('html').getAttribute('lang'), 'es');
+    await withoutStorage.selectOption('#language', 'pt');
+    assert.equal(await withoutStorage.locator('#btn-new-meeting').innerText(), 'Nova reunião');
+    await noStorage.close();
     const pages = [];
     async function join(name, mode = 'devices', roomId = 'test123') {
         const context = mode === 'denied' && firefoxBrowser
@@ -140,7 +179,51 @@ http {
     const a = await join('Alice');
     const b = await join('Bob');
     await media(1);
+    // Changing language must preserve live peer connections, media elements and drafts.
+    await a.click('#btn-toggle-chat');
+    await a.fill('#chat-input', 'Camera <b>não traduzir</b> $&');
+    await a.click('#btn-toggle-mic');
+    await a.click('#btn-toggle-cam');
+    await a.evaluate(() => {
+        window.beforeLanguageChange = {
+            peers: [...window.testPeers],
+            videos: [...document.querySelectorAll('.video-tile video')],
+            tracks: window.testPeers.flatMap(pc => pc.getSenders().map(sender => sender.track))
+        };
+    });
+    await a.selectOption('#language', 'pt');
+    assert.equal(await a.locator('#tile-local .participant-name').innerText(), 'Alice (Você)');
+    assert.equal(await a.locator('#btn-toggle-mic').innerText(), 'Ativar microfone');
+    assert.equal(await a.locator('#btn-toggle-cam').getAttribute('aria-label'), 'Ligar câmera');
+    assert.equal(await a.inputValue('#chat-input'), 'Camera <b>não traduzir</b> $&');
+    await a.selectOption('#language', 'es');
+    assert.equal(await a.locator('#tile-local .participant-name').innerText(), 'Alice (Tú)');
+    assert.equal(await a.locator('#btn-toggle-mic').getAttribute('aria-pressed'), 'true');
+    assert.equal(await a.locator('#btn-toggle-mic').innerText(), 'Activar micrófono');
+    assert.ok(await a.evaluate(() => {
+        const before = window.beforeLanguageChange;
+        return window.testPeers.every((pc, i) => pc === before.peers[i] && pc.connectionState === 'connected')
+            && [...document.querySelectorAll('.video-tile video')].every((video, i) => video === before.videos[i])
+            && window.testPeers.flatMap(pc => pc.getSenders().map(sender => sender.track)).every((track, i) => track === before.tracks[i]);
+    }));
+    await a.click('#btn-toggle-mic');
+    await a.click('#btn-toggle-cam');
+    await a.fill('#chat-input', '');
+    await a.click('#btn-toggle-chat');
+    await a.click('#btn-toggle-record');
+    assert.equal(await a.locator('#btn-toggle-record').innerText(), 'Detener grabación');
+    await a.selectOption('#language', 'pt');
+    assert.equal(await a.locator('#btn-toggle-record').innerText(), 'Parar gravação');
+    assert.equal(await a.locator('#btn-toggle-record').getAttribute('aria-pressed'), 'true');
+    await a.waitForTimeout(200);
+    const recording = a.waitForEvent('download');
+    await a.click('#btn-toggle-record');
+    await recording;
     await a.click('#btn-toggle-screen');
+    await a.waitForFunction(() => document.getElementById('btn-toggle-screen').getAttribute('aria-pressed') === 'true');
+    assert.equal(await a.locator('#btn-toggle-screen').innerText(), 'Parar compartilhamento');
+    await a.selectOption('#language', 'es');
+    assert.equal(await a.locator('#btn-toggle-screen').innerText(), 'Dejar de compartir');
     await a.waitForFunction(() => window.testPeers[0].getSenders().some(s => s.track === window.testScreenTrack));
     const c = await join('Carol');
     await media(2);
@@ -148,12 +231,16 @@ http {
     await a.click('#btn-toggle-screen');
     await a.waitForFunction(() => window.testPeers.every(pc => !pc.getSenders().some(s => s.track === window.testScreenTrack)));
     await a.click('#btn-toggle-chat');
-    await a.fill('#chat-input', 'Only once');
+    await a.fill('#chat-input', 'Camera <b>Only once</b> $&');
     await a.click('#btn-send-chat');
     for (const page of pages) {
         await page.waitForFunction(() => document.querySelectorAll('.chat-message').length === 1);
-        assert.equal(await page.locator('.chat-message .text').textContent(), 'Only once');
+        assert.equal(await page.locator('.chat-message .text').textContent(), 'Camera <b>Only once</b> $&');
+        await page.selectOption('#language', 'pt');
+        assert.equal(await page.locator('.chat-message .text').textContent(), 'Camera <b>Only once</b> $&');
+        assert.equal(await page.locator('.chat-message .text b').count(), 0);
     }
+    await a.screenshot({ path: '/tmp/maia-meet-room-pt.png', fullPage: true });
     await b.click('#btn-leave');
     await a.waitForFunction(() => document.querySelectorAll('.video-tile').length === 2);
     await c.waitForFunction(() => document.querySelectorAll('.video-tile').length === 2);
@@ -211,7 +298,7 @@ http {
     await firstViewer.close();
     await teacher.close();
     assert.deepEqual(errors, []);
-    console.log('PASS: denied/pending permissions, receive-only participants, same-context invitation tab, enable devices after joining; three browsers exchange audio/video; screen share, late join, chat, leave/rejoin, Apps prefix and invitation URL' + (nginx ? ' through two nginx proxies' : ''));
+    console.log('PASS: EN/PT/ES, live language switching, storage fallback, footer, recording, user-content preservation; denied/pending permissions, receive-only participants, same-context invitation tab, enable devices after joining; three browsers exchange audio/video; screen share, late join, chat, leave/rejoin, Apps prefix and invitation URL' + (nginx ? ' through two nginx proxies' : ''));
 } finally {
     await firefoxBrowser?.close();
     await browser?.close();

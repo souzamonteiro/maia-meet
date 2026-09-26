@@ -1,3 +1,4 @@
+import { initializeLanguage, setText } from './i18n.js';
 import { signalingUrl } from './config.js';
 import { SignalingClient } from './signaling.js';
 import { DeviceManager } from './devices.js';
@@ -20,6 +21,7 @@ let isRecording = false;
 
 // Initialize app
 async function init() {
+    initializeLanguage(document.getElementById('app'));
     devices = new DeviceManager();
     room = new RoomState();
     chat = new ChatManager();
@@ -28,7 +30,7 @@ async function init() {
     document.getElementById('room-id').value = invitedRoom;
     if (invitedRoom) {
         document.getElementById('btn-new-meeting').hidden = true;
-        document.getElementById('lobby-description').textContent = `Join meeting ${invitedRoom}. Enter your name below.`;
+        setText(document.getElementById('lobby-description'), 'Join meeting {room}. Enter your name below.', { room: invitedRoom });
     }
     document.getElementById('btn-join-without-devices').addEventListener('click', () => {
         devices.stopLocalPreview();
@@ -54,12 +56,16 @@ async function init() {
     document.getElementById('btn-toggle-preview-cam').addEventListener('click', toggleVideo);
 
     document.getElementById('camera-select').addEventListener('change', async (e) => {
-        await devices.setCamera(e.target.value);
-        devices.setVideoEnabled(isVideoEnabled);
+        try {
+            await devices.setCamera(e.target.value);
+            devices.setVideoEnabled(isVideoEnabled);
+        } catch (error) { UI.showError(error); }
     });
     document.getElementById('mic-select').addEventListener('change', async (e) => {
-        await devices.setMicrophone(e.target.value);
-        devices.setAudioMuted(isMuted);
+        try {
+            await devices.setMicrophone(e.target.value);
+            devices.setAudioMuted(isMuted);
+        } catch (error) { UI.showError(error); }
     });
 
     // Room toolbar events
@@ -132,7 +138,7 @@ async function setupPreview(name, roomId) {
     document.getElementById('meeting-link').value = invite.href;
     document.getElementById('meeting-room-id').textContent = currentRoomId;
     document.getElementById('btn-join-room').disabled = false;
-    document.getElementById('device-status').textContent = 'Camera and microphone are optional. You can join while permission is pending.';
+    setText(document.getElementById('device-status'), 'Camera and microphone are optional. You can join while permission is pending.');
 
     if (document.getElementById('join-as-viewer').checked) {
         devices.stopLocalPreview();
@@ -140,7 +146,7 @@ async function setupPreview(name, roomId) {
         isVideoEnabled = false;
         UI.setMuted(true);
         UI.setCameraEnabled(false);
-        document.getElementById('device-status').textContent = 'You will join without camera or microphone. You can enable them during the meeting.';
+        setText(document.getElementById('device-status'), 'You will join without camera or microphone. You can enable them during the meeting.');
         return;
     }
     try {
@@ -150,7 +156,7 @@ async function setupPreview(name, roomId) {
         isVideoEnabled = !!devices.localStream.getVideoTracks().length;
         UI.setMuted(isMuted);
         UI.setCameraEnabled(isVideoEnabled);
-        document.getElementById('device-status').textContent = 'You can join with the available devices, or without camera and microphone.';
+        setText(document.getElementById('device-status'), 'You can join with the available devices, or without camera and microphone.');
         devices.setAudioMuted(isMuted);
         devices.setVideoEnabled(isVideoEnabled);
         document.getElementById('btn-join-room').disabled = false;
@@ -168,7 +174,7 @@ async function setupPreview(name, roomId) {
         updateAudio();
 
     } catch (err) {
-        document.getElementById('device-status').textContent = 'Devices unavailable. You can still join and watch the meeting.';
+        setText(document.getElementById('device-status'), 'Devices unavailable. You can still join and watch the meeting.');
     }
 }
 
@@ -207,7 +213,7 @@ async function onJoinRoom() {
     UI.setCameraEnabled(isVideoEnabled);
     if (devices.animationFrameId) cancelAnimationFrame(devices.animationFrameId);
     UI.showView('room');
-    UI.createVideoTile('local', `${currentDisplayName} (You)`, devices.localStream, true);
+    UI.createVideoTile('local', currentDisplayName, devices.localStream, true);
     signaling = new SignalingClient(signalingUrl);
     setupSignalingHandlers();
     try {
@@ -218,10 +224,10 @@ async function onJoinRoom() {
         room.setLocalInfo(currentRoomId, res.participantId);
         res.participants.forEach(p => room.addParticipant(p));
         webrtc = new WebRtcSession(signaling, res.rtcConfig);
-        webrtc.onError = error => UI.showNotification(error.message, 'error');
+        webrtc.onError = error => UI.showError(error);
         webrtc.onRemoteTrack = (track, stream, id) => {
             if (!document.getElementById(`tile-${id}`)) {
-                UI.createVideoTile(id, room.getParticipant(id)?.displayName || 'Participant', stream);
+                UI.createVideoTile(id, room.getParticipant(id)?.displayName, stream);
             } else UI.updateVideoTile(id, stream);
         };
         // Separate stream container preserves the camera track while sharing a screen.
@@ -230,9 +236,9 @@ async function onJoinRoom() {
         const url = new URL(location.href);
         url.searchParams.set('room', currentRoomId);
         history.replaceState(null, '', url);
-        UI.showNotification(`Joined room ${currentRoomId}. Share this page URL to invite people.`, 'success');
+        UI.showNotification('Joined room {room}. Share this page URL to invite people.', 'success', { room: currentRoomId });
     } catch (err) {
-        UI.showNotification(err.message || 'Failed to join room', 'error');
+        UI.showError(err);
         leaveRoom();
     }
 }
@@ -240,14 +246,14 @@ async function onJoinRoom() {
 function setupSignalingHandlers() {
     signaling.on('participant.joined', ({ participant }) => {
         room.addParticipant(participant);
-        UI.showNotification(`${participant.displayName} joined`);
+        UI.showNotification('{name} joined', 'info', { name: participant.displayName });
     });
     signaling.on('participant.left', ({ participantId }) => {
         webrtc?.removePeer(participantId);
         room.removeParticipant(participantId);
     });
     signaling.on('chat.message', payload => chat.appendMessage(payload));
-    signaling.on('error', payload => UI.showNotification(payload.message, 'error'));
+    signaling.on('error', payload => UI.showError(payload.message));
     signaling.on('disconnected', () => {
         leaveRoom();
         UI.showNotification('Connection lost. Join the meeting again.', 'error');
@@ -261,6 +267,7 @@ async function stopScreenShare() {
     await webrtc.replaceTrack(screenTrack, devices.localStream.getVideoTracks()[0]);
     devices.stopScreenShare();
     UI.updateVideoTile('local', devices.localStream);
+    UI.setScreenSharing(false);
 }
 
 async function toggleScreenShare() {
@@ -271,8 +278,9 @@ async function toggleScreenShare() {
         const screenTrack = stream.getVideoTracks()[0];
         await webrtc.replaceTrack(devices.localStream.getVideoTracks()[0], screenTrack);
         UI.updateVideoTile('local', stream);
-        screenTrack.onended = () => stopScreenShare().catch(error => UI.showNotification(error.message, 'error'));
-    } catch (error) { UI.showNotification(error.message, 'error'); }
+        UI.setScreenSharing(true);
+        screenTrack.onended = () => stopScreenShare().catch(error => UI.showError(error));
+    } catch (error) { UI.showError(error); }
 }
 
 function toggleRecording() {
@@ -322,6 +330,7 @@ function leaveRoom() {
     UI.setMuted(false);
     UI.setCameraEnabled(true);
     UI.setRecording(false);
+    UI.setScreenSharing(false);
 }
 
 // Start
