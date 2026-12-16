@@ -25,6 +25,7 @@ const recording = new LocalRecording();
 async function init() {
     initializeLanguage(document.getElementById('app'));
     initializeIcons();
+    UI.initializeVideoGrid();
     recording.onState = state => UI.setRecording(state);
     recording.onError = error => UI.showError(error);
     UI.setRecording();
@@ -110,11 +111,11 @@ async function init() {
         if (participant.id !== room.localParticipantId && !document.getElementById(`tile-${participant.id}`)) {
             UI.createVideoTile(participant.id, participant.displayName, null);
         }
-        UI.updateParticipantsList(room.getAllParticipants());
+        UI.updateParticipantsList(room.getAllParticipants(), room.localParticipantId);
     });
     room.on('participantRemoved', (id) => {
         UI.removeVideoTile(id);
-        UI.updateParticipantsList(room.getAllParticipants());
+        UI.updateParticipantsList(room.getAllParticipants(), room.localParticipantId);
     });
 }
 
@@ -157,7 +158,8 @@ async function setupPreview(name, roomId) {
     history.replaceState(null, '', invite);
     document.getElementById('meeting-link').value = invite.href;
     document.getElementById('meeting-room-id').textContent = currentRoomId;
-    document.getElementById('btn-join-room').disabled = false;
+    const previewControls = document.querySelectorAll('#btn-join-room, #btn-toggle-preview-mic, #btn-toggle-preview-cam');
+    previewControls.forEach(button => button.disabled = false);
     setText(document.getElementById('device-status'), 'Camera and microphone are optional. You can join while permission is pending.');
 
     if (document.getElementById('join-as-viewer').checked) {
@@ -170,7 +172,10 @@ async function setupPreview(name, roomId) {
         return;
     }
     try {
-        await devices.getLocalStream();
+        previewControls.forEach(button => button.disabled = true);
+        const stream = await devices.getLocalStream();
+        if (!stream) return;
+        previewControls.forEach(button => button.disabled = false);
         if (!document.getElementById('view-preview').classList.contains('active')) return;
         isMuted = !devices.localStream.getAudioTracks().length;
         isVideoEnabled = !!devices.localStream.getVideoTracks().length;
@@ -179,7 +184,7 @@ async function setupPreview(name, roomId) {
         setText(document.getElementById('device-status'), 'You can join with the available devices, or without camera and microphone.');
         devices.setAudioMuted(isMuted);
         devices.setVideoEnabled(isVideoEnabled);
-        document.getElementById('btn-join-room').disabled = false;
+        if (!stream.getTracks().length) setText(document.getElementById('device-status'), 'Devices unavailable. You can still join and watch the meeting.');
         const { cameras, microphones } = await devices.enumerateDevices();
         UI.populateDeviceSelectors(cameras, microphones);
 
@@ -194,6 +199,7 @@ async function setupPreview(name, roomId) {
         updateAudio();
 
     } catch (err) {
+        previewControls.forEach(button => button.disabled = false);
         setText(document.getElementById('device-status'), 'Devices unavailable. You can still join and watch the meeting.');
     }
 }
@@ -232,6 +238,7 @@ async function onJoinRoom() {
     UI.setMuted(isMuted);
     UI.setCameraEnabled(isVideoEnabled);
     if (devices.animationFrameId) cancelAnimationFrame(devices.animationFrameId);
+    document.getElementById('local-preview-video').srcObject = null;
     UI.showView('room');
     UI.createVideoTile('local', currentDisplayName, devices.localStream, true);
     signaling = new SignalingClient(signalingUrl);

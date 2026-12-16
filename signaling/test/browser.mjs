@@ -126,7 +126,7 @@ http {
     async function join(name, mode = 'devices', roomId = 'test123') {
         const context = mode === 'denied' && firefoxBrowser
             ? await firefoxBrowser.newContext()
-            : await browser.newContext({ permissions: ['camera', 'microphone'] });
+            : await browser.newContext({ permissions: ['camera', 'microphone'], ...(name === 'Bob' ? { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } } : {}) });
         await context.addInitScript(() => {
             window.testPeers = [];
             const Original = window.RTCPeerConnection;
@@ -156,7 +156,8 @@ http {
         await page.fill('#display-name', name);
         assert.equal(await page.inputValue('#room-id'), roomId);
         await page.click('#btn-join-lobby');
-        await page.waitForFunction(() => !document.getElementById('btn-join-room').disabled);
+        if (mode === 'pending') assert.ok(await page.isDisabled('#btn-join-room'));
+        else await page.waitForFunction(() => !document.getElementById('btn-join-room').disabled);
         if (mode === 'devices') await page.waitForFunction(() => document.getElementById('local-preview-video').srcObject?.getTracks().length === 2);
         await page.click(mode === 'pending' ? '#btn-join-without-devices' : '#btn-join-room');
         await page.waitForFunction(() => document.querySelectorAll('#participants-list li').length > 0);
@@ -180,6 +181,21 @@ http {
     const a = await join('Alice');
     const b = await join('Bob');
     await media(1);
+    assert.equal(await a.locator('.tile-controls').count(), 2);
+    const expand = a.locator('.video-tile:not(.local) .tile-controls button').first();
+    await expand.click();
+    assert.equal(await a.locator('.video-tile.maximized').count(), 1);
+    await a.keyboard.press('Escape');
+    assert.equal(await a.locator('.video-tile.maximized').count(), 0);
+    if (await a.evaluate(() => document.pictureInPictureEnabled)) {
+        const pip = a.locator('.video-tile:not(.local) .tile-controls button[aria-pressed]');
+        await pip.click();
+        await a.waitForFunction(() => document.pictureInPictureElement === document.querySelector('.video-tile:not(.local) video'), null, { timeout: 5000 });
+        await pip.click();
+        await a.waitForFunction(() => !document.pictureInPictureElement);
+        console.log('PASS: native picture-in-picture opens and closes on remote video');
+    }
+    assert.ok(await a.isVisible('#recording-source'));
     await checkRecording(a);
     // Changing language must preserve live peer connections, media elements and drafts.
     await a.click('#btn-toggle-chat');
@@ -278,6 +294,27 @@ http {
     await tab.click('#btn-join-without-devices');
     await tab.waitForFunction(() => document.querySelectorAll('#participants-list li').length === 6);
     await a.waitForFunction(() => document.querySelectorAll('#participants-list li').length === 6);
+    const originalSize = tab.viewportSize();
+    for (const [width, height] of [[1280, 720], [390, 844], [844, 390], [360, 640]]) {
+        await tab.setViewportSize({ width, height });
+        await tab.waitForFunction(() => {
+            const grid = document.getElementById('video-grid');
+            return grid.children.length === 6 && grid.firstElementChild.clientWidth < grid.clientWidth * 0.6;
+        }, null, { timeout: 3000 });
+        const grid = tab.locator('#video-grid');
+        const dimensions = await grid.evaluate(el => [el.clientHeight, el.scrollHeight, el.clientWidth, el.scrollWidth]);
+        assert.equal(dimensions[2], dimensions[3]);
+        if (height >= 720) assert.equal(dimensions[0], dimensions[1]);
+        await tab.click('#btn-toggle-chat');
+        await tab.locator('.video-tile').last().scrollIntoViewIfNeeded();
+        assert.ok(await grid.evaluate(el => el.lastElementChild.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1));
+        await tab.click('#btn-toggle-participants');
+        await tab.locator('#participants-list button').last().click();
+        assert.ok(await tab.locator('.video-tile:focus').count());
+        await tab.click('#btn-toggle-participants');
+    }
+    await tab.setViewportSize(originalSize);
+    console.log('PASS: six tiles, scrolling, chat and participant navigation on desktop, portrait and landscape');
     await tab.click('#btn-toggle-screen');
     await tab.waitForFunction(() => window.testPeers.length === 5 && window.testPeers.every(pc => pc.getSenders().some(s => s.track === window.testScreenTrack)));
     await tab.click('#btn-toggle-screen');

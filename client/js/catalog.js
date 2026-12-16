@@ -1,5 +1,9 @@
 // Interface text only. Names, room IDs, device labels and chat content are never translated.
 export const catalog = [
+    ["Maximize video", "Maximizar vídeo", "Maximizar vídeo"],
+    ["Restore video", "Restaurar vídeo", "Restaurar vídeo"],
+    ["Picture-in-picture", "Vídeo em janela flutuante", "Vídeo en ventana flotante"],
+    ["Picture-in-picture unavailable", "Janela flutuante indisponível", "Ventana flotante no disponible"],
     [
         "Language",
         "Idioma",

@@ -47,15 +47,25 @@ export class DeviceManager {
 
     async getLocalStream() {
         const version = ++this.captureVersion;
-        const results = await Promise.allSettled(['audio', 'video'].map(kind =>
-            navigator.mediaDevices.getUserMedia({ [kind]: kind === 'audio' ? this.audioConstraints() : true })));
-        for (const result of results) {
-            if (result.status !== 'fulfilled') continue;
-            for (const track of result.value.getTracks()) {
+        const capture = async constraints => {
+            const stream = await navigator.mediaDevices.getUserMedia(constraints);
+            for (const track of stream.getTracks()) {
                 if (version !== this.captureVersion) track.stop();
                 else this.localStream.addTrack(track);
             }
+        };
+        // One permission prompt avoids competing capture requests on mobile.
+        const audio = this.audioConstraints();
+        try {
+            await capture({ audio, video: true });
+        } catch {
+            // A missing or blocked device must not prevent use of the other.
+            for (const constraints of [{ audio }, { video: true }]) {
+                if (version !== this.captureVersion) break;
+                try { await capture(constraints); } catch { /* Device unavailable */ }
+            }
         }
+        if (version !== this.captureVersion) return null;
         return this.localStream;
     }
 

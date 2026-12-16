@@ -148,9 +148,16 @@ view. It occupies its own layout row so it does not cover meeting controls.
 Translations live in `client/js/catalog.js`; see [the localization decision](docs/adr/0011-client-localization.md)
 and [verification instructions](docs/TESTING.md#client-localization-and-footer).
 
+The grid adapts to the available space as people join or leave. Scroll vertically
+when the tiles no longer fit, or select a name under **Participants** to jump
+to that person's video.
+
+Each video tile has a maximize button. Press it again or use Escape to restore
+the grid. Picture-in-picture is available when supported by the browser.
+
 ## Camera and screen recording
 
-In a meeting, expand **Recording and audio** and choose **Camera** or
+Use the **Record from** selector in the meeting toolbar to choose **Camera** or
 **Screen / window / tab**. The toolbar action changes to **Record camera** or
 **Record screen**; **Stop recording** downloads the file locally. For screen
 recording, the browser asks you to select a surface each time. This capture is
